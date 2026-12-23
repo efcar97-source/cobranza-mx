@@ -1,0 +1,7 @@
+# Configuración para el CLI de Supabase (opcional). Cambia project_id por el tuyo.
+project_id = "cobranza-mx"
+
+# La función valida por sí misma quién llama (exige Dueño o Administrador),
+# por eso se publica sin la verificación automática de JWT.
+[functions.admin-usuarios]
+verify_jwt = false
