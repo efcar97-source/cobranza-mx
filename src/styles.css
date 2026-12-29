@@ -217,3 +217,21 @@ tr:last-child td { border-bottom: 0; }
 .mini-cifras dd { margin: 0; font-weight: 700; font-size: 1.05rem; }
 .insignia { background: var(--ladrillo); color: #fff; border-radius: 99px; font-size: .72rem; padding: 1px 7px; margin-left: 6px; }
 tr.fila-inactiva td { color: var(--tinta-2); background: #F0F2EC; }
+
+
+/* ---------- Panel de usuarios y permisos ---------- */
+.permisos-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin-top: 10px; }
+.permiso-item { display: flex; flex-direction: column; gap: 3px; padding: 11px 12px; border: 1px solid var(--linea); border-radius: 9px; background: var(--sup); cursor: pointer; }
+.permiso-check { display: flex; align-items: center; gap: 8px; }
+.permiso-check input { width: 18px; height: 18px; min-height: 0; accent-color: var(--tinta); }
+.permiso-item small { color: var(--tinta-2); padding-left: 26px; font-size: .78rem; }
+.permisos-titulo { margin: 8px 0 2px; font-size: 1rem; }
+.lista-usuarios li { align-items: flex-start; }
+.lista-usuarios .usuario-info { flex: 1; gap: 4px; }
+.lista-usuarios .usuario-info > small { color: var(--tinta-2); font-size: .8rem; }
+.modulos-mini { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.modulos-mini span { background: #E8ECE4; border-radius: 99px; padding: 3px 8px; font-size: .74rem; color: var(--tinta-2); }
+@media (max-width: 520px) {
+  .lista-usuarios li { flex-direction: column; align-items: stretch; }
+  .lista-usuarios li > .link { align-self: flex-start; }
+}
