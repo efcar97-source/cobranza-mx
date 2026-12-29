@@ -190,3 +190,14 @@ end $$;
 drop trigger if exists validar_modulo_solicitudes on public.solicitudes_prestamo;
 create trigger validar_modulo_solicitudes before insert or update on public.solicitudes_prestamo
   for each row execute function public.validar_modulo_operacion();
+
+-- Los movimientos de pago son exclusivos del módulo Cobros, aunque el usuario
+-- tenga acceso a Cartera o Solicitudes.
+drop policy if exists pagos_sel on public.pagos;
+create policy pagos_sel on public.pagos for select using (
+  public.puede_acceder_modulo('cobros') and public.puede_ver_prestamo(prestamo_id));
+
+drop policy if exists aplic_sel on public.pago_aplicaciones;
+create policy aplic_sel on public.pago_aplicaciones for select using (
+  empresa_id = public.mi_empresa() and public.puede_acceder_modulo('cobros')
+  and exists (select 1 from pagos pg where pg.id = pago_id));
