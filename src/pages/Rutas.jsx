@@ -1,14 +1,21 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabase.js';
 import { mensajeError } from '../lib.js';
+import { useAuth } from '../auth.jsx';
 import { Campo, Modal, MsgError, Vacio } from '../components.jsx';
 
-function FormRuta({ ruta, cobradores, onDone }) {
+function FormRuta({ ruta, cobradores, empresaId, onDone }) {
   const [f, setF] = useState({ nombre: ruta?.nombre || '', cobrador_id: ruta?.cobrador_id || '', zona: ruta?.zona || '', activa: ruta?.activa ?? true });
   const [err, setErr] = useState('');
   const guardar = async (e) => {
     e.preventDefault();
     const fila = { nombre: f.nombre.trim(), cobrador_id: f.cobrador_id || null, zona: f.zona.trim() || null, activa: f.activa };
+    // rutas.empresa_id es NOT NULL y no tiene DEFAULT en PostgreSQL.
+    // Solo se agrega al INSERT; en UPDATE se conserva la empresa original.
+    if (!ruta) {
+      if (!empresaId) return setErr('No se pudo identificar la empresa del usuario. Cierra sesión y vuelve a ingresar.');
+      fila.empresa_id = empresaId;
+    }
     const { error } = ruta ? await supabase.from('rutas').update(fila).eq('id', ruta.id) : await supabase.from('rutas').insert(fila);
     if (error) setErr(error.message.includes('rutas_empresa_id_nombre_key') ? 'Ya existe una ruta con ese nombre.' : mensajeError(error)); else onDone();
   };
@@ -30,6 +37,7 @@ function FormRuta({ ruta, cobradores, onDone }) {
 }
 
 export default function Rutas() {
+  const { perfil } = useAuth();
   const [rutas, setRutas] = useState(null);
   const [clientes, setClientes] = useState([]);
   const [cobradores, setCobradores] = useState([]);
@@ -81,7 +89,7 @@ export default function Rutas() {
       {sinRuta > 0 && <p className="aviso-suave">{sinRuta} cliente(s) todavía no tienen ruta.</p>}
       {modal && (
         <Modal titulo={modal === 'nueva' ? 'Nueva ruta' : 'Editar ruta'} onClose={() => setModal(null)}>
-          <FormRuta ruta={modal === 'nueva' ? null : modal} cobradores={cobradores} onDone={() => { setModal(null); cargar(); }} />
+          <FormRuta ruta={modal === 'nueva' ? null : modal} cobradores={cobradores} empresaId={perfil?.empresa_id} onDone={() => { setModal(null); cargar(); }} />
         </Modal>
       )}
     </>
