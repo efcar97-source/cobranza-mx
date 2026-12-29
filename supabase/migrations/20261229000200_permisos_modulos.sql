@@ -112,3 +112,36 @@ create policy desembolsos_sel on public.desembolsos for select using (
   empresa_id = public.mi_empresa() and public.puede_acceder_modulo('entregas')
   and (public.es_staff() or asignado_a = auth.uid()));
 
+
+-- Las funciones financieras usan SECURITY DEFINER; estos triggers hacen cumplir
+-- el módulo correspondiente también cuando se invocan directamente por RPC.
+create or replace function public.validar_modulo_operacion()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_table_name = 'prestamos' and tg_op = 'INSERT'
+     and not public.puede_acceder_modulo('solicitudes') then
+    raise exception 'No tienes permiso para crear solicitudes';
+  end if;
+  if tg_table_name = 'pagos' and tg_op = 'INSERT'
+     and not public.puede_acceder_modulo('cobros') then
+    raise exception 'No tienes permiso para registrar cobros';
+  end if;
+  if tg_table_name = 'desembolsos' and tg_op = 'UPDATE'
+     and not public.puede_acceder_modulo('entregas') then
+    raise exception 'No tienes permiso para gestionar entregas';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists validar_modulo_prestamos on public.prestamos;
+create trigger validar_modulo_prestamos before insert on public.prestamos
+  for each row execute function public.validar_modulo_operacion();
+drop trigger if exists validar_modulo_pagos on public.pagos;
+create trigger validar_modulo_pagos before insert on public.pagos
+  for each row execute function public.validar_modulo_operacion();
+drop trigger if exists validar_modulo_desembolsos on public.desembolsos;
+create trigger validar_modulo_desembolsos before update on public.desembolsos
+  for each row execute function public.validar_modulo_operacion();
+
+revoke all on function public.validar_modulo_operacion() from public, anon, authenticated;
