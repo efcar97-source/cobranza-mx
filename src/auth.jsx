@@ -5,8 +5,8 @@ const Ctx = createContext(null);
 export const useAuth = () => useContext(Ctx);
 
 export function AuthProvider({ children }) {
-  const [session, setSession] = useState(undefined); // undefined = cargando
-  const [perfil, setPerfil] = useState(undefined);   // undefined = cargando, null = sin perfil
+  const [session, setSession] = useState(undefined);
+  const [perfil, setPerfil] = useState(undefined);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -24,10 +24,22 @@ export function AuthProvider({ children }) {
 
   const staff = ['owner', 'admin', 'supervisor'].includes(perfil?.rol);
   const admin = ['owner', 'admin'].includes(perfil?.rol);
+  const puede = (modulo) => {
+    if (!perfil?.activo) return false;
+    if (admin) return true;
+    if (perfil.permisos && Object.prototype.hasOwnProperty.call(perfil.permisos, modulo)) return perfil.permisos[modulo] === true;
+    // Compatibilidad temporal si la migración de permisos aún no se ha ejecutado.
+    const defaults = {
+      supervisor: ['cobros','entregas','solicitudes','cartera','clientes','rutas','caja'],
+      cobrador: ['cobros','entregas','solicitudes','clientes','caja'],
+      lectura: ['cobros','clientes']
+    };
+    return (defaults[perfil.rol] || []).includes(modulo);
+  };
   const loading = session === undefined || (session && perfil === undefined);
 
   return (
-    <Ctx.Provider value={{ session, perfil, staff, admin, loading, salir: () => supabase.auth.signOut() }}>
+    <Ctx.Provider value={{ session, perfil, staff, admin, puede, loading, salir: () => supabase.auth.signOut() }}>
       {children}
     </Ctx.Provider>
   );
