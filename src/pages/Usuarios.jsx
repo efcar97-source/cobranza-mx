@@ -24,7 +24,7 @@ const permisosIniciales = rol => {
     cobrador: ['cobros','entregas','solicitudes','clientes','caja'],
     lectura: ['cobros','clientes']
   };
-  (defaults[rol] || []).forEach(k => base[k] = true);
+  (defaults[rol] || []).forEach(k => base[k] = true);\n  base.usuarios = false;
   return base;
 };
 
@@ -33,8 +33,8 @@ function MatrizPermisos({ value, onChange, bloqueado = false }) {
     <div className="permisos-grid">
       {MODULOS.map(m => (
         <label className="permiso-item" key={m.id}>
-          <span className="permiso-check"><input type="checkbox" checked={value?.[m.id] === true} disabled={bloqueado} onChange={e => onChange({ ...value, [m.id]: e.target.checked })} /><b>{m.nombre}</b></span>
-          <small>{m.detalle}</small>
+          <span className="permiso-check"><input type="checkbox" checked={value?.[m.id] === true} disabled={bloqueado || m.id === 'usuarios'} onChange={e => onChange({ ...value, [m.id]: e.target.checked })} /><b>{m.nombre}</b></span>
+          <small>{m.id === 'usuarios' ? 'Solo propietarios y administradores' : m.detalle}</small>
         </label>
       ))}
     </div>
