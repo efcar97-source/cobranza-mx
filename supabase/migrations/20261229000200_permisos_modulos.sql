@@ -145,3 +145,48 @@ create trigger validar_modulo_desembolsos before update on public.desembolsos
   for each row execute function public.validar_modulo_operacion();
 
 revoke all on function public.validar_modulo_operacion() from public, anon, authenticated;
+
+-- Solicitudes: visibilidad y operaciones protegidas por su módulo.
+drop policy if exists solicitudes_sel on public.solicitudes_prestamo;
+create policy solicitudes_sel on public.solicitudes_prestamo for select using (
+  empresa_id = public.mi_empresa() and public.puede_acceder_modulo('solicitudes')
+  and (public.es_staff() or solicitado_por = auth.uid()));
+
+create or replace function public.puede_ver_cliente(p_id uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from clientes c
+     where c.id = p_id and c.empresa_id = public.mi_empresa()
+       and public.puede_acceder_modulo('clientes')
+       and (public.es_staff() or public.mi_rol() = 'lectura' or c.cobrador_id = auth.uid()
+            or exists (select 1 from rutas r where r.id = c.ruta_id and r.cobrador_id = auth.uid()))
+  )
+$$;
+
+-- Ampliar el trigger de operaciones para el flujo de solicitudes.
+create or replace function public.validar_modulo_operacion()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_table_name = 'prestamos' and tg_op = 'INSERT'
+     and not public.puede_acceder_modulo('solicitudes') then
+    raise exception 'No tienes permiso para crear solicitudes';
+  end if;
+  if tg_table_name = 'pagos' and tg_op = 'INSERT'
+     and not public.puede_acceder_modulo('cobros') then
+    raise exception 'No tienes permiso para registrar cobros';
+  end if;
+  if tg_table_name = 'desembolsos' and tg_op = 'UPDATE'
+     and not public.puede_acceder_modulo('entregas') then
+    raise exception 'No tienes permiso para gestionar entregas';
+  end if;
+  if tg_table_name = 'solicitudes_prestamo' and tg_op in ('INSERT','UPDATE')
+     and not public.puede_acceder_modulo('solicitudes') then
+    raise exception 'No tienes permiso para gestionar solicitudes';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists validar_modulo_solicitudes on public.solicitudes_prestamo;
+create trigger validar_modulo_solicitudes before insert or update on public.solicitudes_prestamo
+  for each row execute function public.validar_modulo_operacion();
