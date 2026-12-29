@@ -15,7 +15,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const permisosValidos = (p: unknown) => {
   if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
   const out: Record<string, boolean> = {};
-  for (const k of MODULOS) out[k] = (p as Record<string, unknown>)[k] === true;
+  for (const k of MODULOS) out[k] = k === 'usuarios' ? false : (p as Record<string, unknown>)[k] === true;
   return out;
 };
 
