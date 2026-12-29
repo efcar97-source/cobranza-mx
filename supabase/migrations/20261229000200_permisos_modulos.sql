@@ -31,3 +31,84 @@ revoke all on function public.puede_acceder_modulo(text) from public, anon;
 grant execute on function public.puede_acceder_modulo(text) to authenticated;
 
 -- El panel de usuarios sigue reservado a owner/admin. Los propietarios siempre conservan todos los módulos.
+
+-- Aplicar permisos también en PostgreSQL (no solo ocultar enlaces en la interfaz).
+drop policy if exists rutas_sel on public.rutas;
+create policy rutas_sel on public.rutas for select
+  using (empresa_id = public.mi_empresa() and public.puede_acceder_modulo('rutas'));
+drop policy if exists rutas_adm on public.rutas;
+create policy rutas_adm on public.rutas for all
+  using (empresa_id = public.mi_empresa() and public.puede_acceder_modulo('rutas') and public.es_admin())
+  with check (empresa_id = public.mi_empresa() and public.puede_acceder_modulo('rutas') and public.es_admin());
+
+drop policy if exists productos_sel on public.productos_credito;
+create policy productos_sel on public.productos_credito for select
+  using (empresa_id = public.mi_empresa() and public.puede_acceder_modulo('planes'));
+drop policy if exists productos_adm on public.productos_credito;
+create policy productos_adm on public.productos_credito for all
+  using (empresa_id = public.mi_empresa() and public.puede_acceder_modulo('planes') and public.es_admin())
+  with check (empresa_id = public.mi_empresa() and public.puede_acceder_modulo('planes') and public.es_admin());
+
+drop policy if exists clientes_sel on public.clientes;
+create policy clientes_sel on public.clientes for select using (
+  empresa_id = public.mi_empresa() and public.puede_acceder_modulo('clientes') and
+  (public.es_staff() or public.mi_rol() = 'lectura' or cobrador_id = auth.uid()
+   or exists (select 1 from rutas r where r.id = clientes.ruta_id and r.cobrador_id = auth.uid())));
+drop policy if exists clientes_ins on public.clientes;
+create policy clientes_ins on public.clientes for insert with check (
+  empresa_id = public.mi_empresa() and public.puede_acceder_modulo('clientes')
+  and public.mi_rol() in ('owner','admin','supervisor','cobrador'));
+drop policy if exists clientes_upd on public.clientes;
+create policy clientes_upd on public.clientes for update using (
+  empresa_id = public.mi_empresa() and public.puede_acceder_modulo('clientes')
+  and (public.es_staff() or cobrador_id = auth.uid()))
+  with check (empresa_id = public.mi_empresa() and public.puede_acceder_modulo('clientes'));
+
+-- Las consultas financieras solo se exponen si el usuario tiene al menos uno
+-- de los módulos que las utilizan. Se conservan las restricciones por ruta/cobrador.
+create or replace function public.puede_ver_prestamo(p_id uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from prestamos p
+     where p.id = p_id and p.empresa_id = public.mi_empresa()
+       and (public.puede_acceder_modulo('cobros')
+         or public.puede_acceder_modulo('cartera')
+         or public.puede_acceder_modulo('solicitudes'))
+       and (public.es_staff() or public.mi_rol() = 'lectura' or p.cobrador_id = auth.uid()
+            or exists (select 1 from clientes c join rutas r on r.id = c.ruta_id
+                        where c.id = p.cliente_id and r.cobrador_id = auth.uid())
+            or exists (select 1 from desembolsos d where d.prestamo_id = p.id and d.asignado_a = auth.uid()))
+  )
+$$;
+
+drop policy if exists gestiones_sel on public.gestiones_cobro;
+create policy gestiones_sel on public.gestiones_cobro for select
+  using (public.puede_acceder_modulo('cobros') and public.puede_ver_prestamo(prestamo_id));
+drop policy if exists gestiones_ins on public.gestiones_cobro;
+create policy gestiones_ins on public.gestiones_cobro for insert with check (
+  empresa_id = public.mi_empresa() and public.puede_acceder_modulo('cobros')
+  and cobrador_id = auth.uid() and public.puede_ver_prestamo(prestamo_id));
+
+drop policy if exists caja_sel on public.caja_movimientos;
+create policy caja_sel on public.caja_movimientos for select using (
+  empresa_id = public.mi_empresa() and public.puede_acceder_modulo('caja')
+  and (public.es_staff() or cobrador_id = auth.uid()));
+drop policy if exists caja_ins on public.caja_movimientos;
+create policy caja_ins on public.caja_movimientos for insert with check (
+  empresa_id = public.mi_empresa() and public.puede_acceder_modulo('caja')
+  and public.es_staff() and tipo in ('gasto','entrega_efectivo','ajuste'));
+
+drop policy if exists cierres_sel on public.cierres_caja;
+create policy cierres_sel on public.cierres_caja for select using (
+  empresa_id = public.mi_empresa() and public.puede_acceder_modulo('caja')
+  and (public.es_staff() or cobrador_id = auth.uid()));
+drop policy if exists cierres_ins on public.cierres_caja;
+create policy cierres_ins on public.cierres_caja for insert with check (
+  empresa_id = public.mi_empresa() and public.puede_acceder_modulo('caja') and public.es_staff());
+
+-- Acceso a entregas/desembolsos: se valida también en base de datos.
+drop policy if exists desembolsos_sel on public.desembolsos;
+create policy desembolsos_sel on public.desembolsos for select using (
+  empresa_id = public.mi_empresa() and public.puede_acceder_modulo('entregas')
+  and (public.es_staff() or asignado_a = auth.uid()));
+
